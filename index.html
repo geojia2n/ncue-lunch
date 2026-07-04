@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>彰師大午餐決定器 - 現代拉霸版</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for Elegant Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Clean Professional Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+            background-color: #f8fafc; /* Tailwind slate-50 */
+            color: #0f172a; /* Tailwind slate-900 */
+        }
+        
+        /* Smooth Custom Scrollbar */
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 8px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 8px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        
+        /* Elegant smooth transitions */
+        .smooth-transition {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* Slot Machine Layout styling */
+        .slot-viewport {
+            height: 180px; /* Exact height for 3 items (60px each) */
+            overflow: hidden;
+            position: relative;
+        }
+        
+        /* Glass glare and shading overlay for realistic slot look */
+        .slot-glare {
+            background: linear-gradient(
+                to bottom,
+                rgba(255, 255, 255, 0.15) 0%,
+                rgba(255, 255, 255, 0) 25%,
+                rgba(0, 0, 0, 0) 75%,
+                rgba(0, 0, 0, 0.08) 100%
+            );
+        }
+
+        /* Lever drawing & physics */
+        .lever-shaft {
+            transform-origin: bottom center;
+            transition: transform 0.1s ease;
+        }
+        .lever-shaft.pulled {
+            transform: scaleY(0.2) translateY(80px);
+        }
+        .lever-ball.pulled {
+            transform: translateY(110px);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between">
+
+    <!-- Clean Modern Header -->
+    <header class="w-full bg-white border-b border-slate-200 sticky top-0 z-40 backdrop-blur-md bg-white/90">
+        <div class="max-w-6xl mx-auto px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-indigo-50 text-indigo-600 p-2.5 rounded-xl border border-indigo-100">
+                    <i class="fa-solid fa-square-poll-vertical text-2xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
+                        彰師大午餐決定器 <span class="text-xs font-semibold bg-indigo-50 text-indigo-600 px-2.5 py-0.5 rounded-full border border-indigo-100">進德校區</span>
+                    </h1>
+                    <p class="text-xs text-slate-500 font-normal mt-0.5">今天中午吃什麼？拉動搖桿，一秒決定今日美味！</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-2">
+                <button onclick="showResetConfirm()" class="smooth-transition text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 bg-white border border-slate-200 px-3.5 py-2 rounded-lg flex items-center gap-1.5 shadow-sm">
+                    <i class="fa-solid fa-rotate-left"></i> 恢復預設 30 間
+                </button>
+                <button onclick="toggleSound()" id="sound-toggle-btn" class="smooth-transition text-xs font-medium bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 px-3.5 py-2 rounded-lg flex items-center gap-1.5 shadow-sm">
+                    <i id="sound-icon" class="fa-solid fa-volume-high text-indigo-500"></i> <span id="sound-status">音效已開啟</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Grid -->
+    <main class="flex-grow max-w-6xl w-full mx-auto px-6 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        
+        <!-- Left Column: Heavy duty tactile Slot Machine -->
+        <div class="lg:col-span-5 flex flex-col items-center">
+            
+            <!-- Sleek Winner Display (Animates elegantly) -->
+            <div id="result-card" class="w-full bg-white border border-slate-200 rounded-2xl p-6 shadow-md text-center transform scale-95 opacity-0 pointer-events-none transition-all duration-300 flex flex-col items-center justify-center mb-6">
+                <span class="text-xs font-bold tracking-wider text-indigo-600 uppercase mb-1">今日午餐推薦 ✨</span>
+                <h3 id="result-name" class="text-2xl font-extrabold text-slate-950 mb-3">???</h3>
+                <div class="flex items-center gap-2 mb-5">
+                    <span id="result-tag" class="text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-100 px-2.5 py-0.5 rounded-full">分類</span>
+                </div>
+                
+                <div class="flex gap-2.5 w-full">
+                    <button id="search-map-btn" class="smooth-transition flex-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium py-2.5 px-4 rounded-xl flex items-center justify-center gap-1.5 shadow-sm">
+                        <i class="fa-solid fa-map-location-dot"></i> 立即地圖導航 🗺️
+                    </button>
+                    <button onclick="dismissResult()" class="smooth-transition bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium py-2.5 px-4 rounded-xl">
+                        再拉一次
+                    </button>
+                </div>
+            </div>
+
+            <!-- The Slot Machine Cabinet -->
+            <div class="w-full max-w-[380px] bg-slate-900 rounded-3xl p-6 border-4 border-slate-800 shadow-xl relative flex flex-col items-center">
+                
+                <!-- Cabinet Top Header -->
+                <div class="w-full bg-slate-950 rounded-xl py-2 px-4 mb-4 text-center border border-slate-800 flex justify-between items-center">
+                    <div class="flex gap-1">
+                        <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse"></span>
+                        <span class="w-2.5 h-2.5 rounded-full bg-yellow-500 animate-pulse" style="animation-delay: 0.2s"></span>
+                        <span class="w-2.5 h-2.5 rounded-full bg-green-500 animate-pulse" style="animation-delay: 0.4s"></span>
+                    </div>
+                    <span class="text-[10px] font-bold text-indigo-400 tracking-widest uppercase">NCUE SLOT MACHINE</span>
+                    <i class="fa-solid fa-coins text-amber-400 text-xs"></i>
+                </div>
+
+                <!-- Main Reel Viewport Wrapper -->
+                <div class="w-full bg-white rounded-2xl border-4 border-slate-950 relative overflow-hidden shadow-inner flex items-center">
+                    
+                    <!-- Center indicator target brackets -->
+                    <div class="absolute inset-y-0 left-0 w-full flex flex-col justify-between pointer-events-none z-20">
+                        <div class="h-1/3 bg-gradient-to-b from-slate-900/10 to-transparent"></div>
+                        <!-- High visibility target border -->
+                        <div class="h-[60px] border-y-2 border-dashed border-indigo-500 bg-indigo-50/10 flex items-center justify-between px-2">
+                            <i class="fa-solid fa-caret-right text-indigo-600 text-sm animate-bounce" style="animation-duration: 1s"></i>
+                            <i class="fa-solid fa-caret-left text-indigo-600 text-sm animate-bounce" style="animation-duration: 1s"></i>
+                        </div>
+                        <div class="h-1/3 bg-gradient-to-t from-slate-900/10 to-transparent"></div>
+                    </div>
+
+                    <!-- Inner Slot Viewport and Reel -->
+                    <div class="w-full slot-viewport z-10" id="slot-viewport">
+                        <div class="absolute w-full left-0 transition-transform duration-75" id="slot-reel" style="top: -60px;">
+                            <!-- Items dynamically rendered here -->
+                        </div>
+                    </div>
+                    
+                    <!-- Slot reflections -->
+                    <div class="absolute inset-0 slot-glare pointer-events-none z-30"></div>
+                </div>
+
+                <!-- Pull Mechanism & Lever (Absolute Positioned on Right) -->
+                <div class="absolute -right-16 top-1/4 h-36 w-12 flex flex-col items-center justify-end pointer-events-none">
+                    <!-- Ball -->
+                    <div id="lever-ball" class="w-8 h-8 bg-gradient-to-br from-red-400 to-red-600 rounded-full border-2 border-slate-900 shadow-md cursor-pointer pointer-events-auto transition-transform duration-100 ease-out z-30"></div>
+                    <!-- Shaft -->
+                    <div id="lever-shaft" class="w-2.5 h-20 bg-gradient-to-r from-slate-300 to-slate-500 border-x border-slate-600 rounded-b-md lever-shaft shadow-sm z-20"></div>
+                    <!-- Base Pivot -->
+                    <div class="w-10 h-10 bg-slate-800 border-2 border-slate-950 rounded-full shadow-inner flex items-center justify-center z-10">
+                        <div class="w-4 h-4 bg-slate-950 rounded-full"></div>
+                    </div>
+                </div>
+
+                <!-- Pull Button -->
+                <button onclick="startSpin()" id="spin-btn" class="w-full mt-6 py-4 px-6 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-extrabold text-sm rounded-xl border-b-4 border-indigo-800 active:border-b-0 shadow-lg smooth-transition flex items-center justify-center gap-2 select-none tracking-widest">
+                    <i class="fa-solid fa-gears text-sm"></i> PULL LEVER / GO!
+                </button>
+            </div>
+
+            <p class="text-slate-400 text-xs mt-6 text-center font-normal flex items-center gap-1.5">
+                <i class="fa-solid fa-circle-info"></i> 點擊右側紅色拉桿、按下大按鈕或按空白鍵即可啟動！
+            </p>
+        </div>
+
+        <!-- Right Column: Filters, Addition and List management -->
+        <div class="lg:col-span-7 flex flex-col gap-6 w-full">
+            
+            <!-- Category Filter Controls -->
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+                <h3 class="font-semibold text-slate-800 text-sm mb-3 flex items-center gap-2">
+                    <i class="fa-solid fa-filter text-indigo-500"></i> 1. 今天想吃什麼類別？（選取後即時同步拉霸機）
+                </h3>
+                <div class="flex flex-wrap gap-2" id="category-toggles">
+                    <label class="smooth-transition border border-slate-200 hover:border-indigo-200 bg-white px-3.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-2 cursor-pointer select-none">
+                        <input type="checkbox" checked id="cat-飯食" onchange="toggleCategoryBatch('飯食', this.checked)" class="w-4 h-4 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500 accent-indigo-600">
+                        <span>🍱 飯食</span>
+                    </label>
+                    <label class="smooth-transition border border-slate-200 hover:border-indigo-200 bg-white px-3.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-2 cursor-pointer select-none">
+                        <input type="checkbox" checked id="cat-麵食" onchange="toggleCategoryBatch('麵食', this.checked)" class="w-4 h-4 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500 accent-indigo-600">
+                        <span>🍜 麵食</span>
+                    </label>
+                    <label class="smooth-transition border border-slate-200 hover:border-indigo-200 bg-white px-3.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-2 cursor-pointer select-none">
+                        <input type="checkbox" checked id="cat-輕食" onchange="toggleCategoryBatch('輕食', this.checked)" class="w-4 h-4 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500 accent-indigo-600">
+                        <span>🥪 輕食</span>
+                    </label>
+                    <label class="smooth-transition border border-slate-200 hover:border-indigo-200 bg-white px-3.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-2 cursor-pointer select-none">
+                        <input type="checkbox" checked id="cat-異國" onchange="toggleCategoryBatch('異國', this.checked)" class="w-4 h-4 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500 accent-indigo-600">
+                        <span>🍕 異國</span>
+                    </label>
+                    <label class="smooth-transition border border-slate-200 hover:border-indigo-200 bg-white px-3.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-2 cursor-pointer select-none">
+                        <input type="checkbox" checked id="cat-其他" onchange="toggleCategoryBatch('其他', this.checked)" class="w-4 h-4 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500 accent-indigo-600">
+                        <span>❓ 其他</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Quick Add Food Form -->
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+                <h3 class="font-semibold text-slate-800 text-sm mb-3 flex items-center gap-2">
+                    <i class="fa-solid fa-plus-circle text-indigo-500"></i> 2. 新增自訂店家
+                </h3>
+                <form onsubmit="addNewRestaurant(event)" class="flex flex-col sm:flex-row gap-2">
+                    <div class="flex-grow">
+                        <input type="text" id="new-name" required placeholder="請輸入店家名稱（例如：阿本排骨飯）" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-indigo-500 focus:bg-white font-medium text-slate-900 placeholder-slate-400 smooth-transition">
+                    </div>
+                    <div class="flex gap-2">
+                        <select id="new-tag" class="bg-slate-50 border border-slate-200 rounded-xl text-xs px-3 py-2 font-medium text-slate-700 focus:outline-none focus:border-indigo-500 focus:bg-white smooth-transition">
+                            <option value="飯食">🍱 飯食</option>
+                            <option value="麵食">🍜 麵食</option>
+                            <option value="輕食">🥪 輕食</option>
+                            <option value="異國">🍕 異國</option>
+                            <option value="其他">❓ 其他</option>
+                        </select>
+                        <button type="submit" class="smooth-transition bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs px-4 py-2 rounded-xl shadow-sm whitespace-nowrap">
+                            加入店家
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Restaurants Directory Manager -->
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col max-h-[420px]">
+                <div class="flex justify-between items-center mb-3">
+                    <div class="flex flex-col">
+                        <h3 class="font-semibold text-slate-800 text-sm flex items-center gap-2">
+                            <i class="fa-solid fa-utensils text-indigo-500"></i> 3. 候選美食名單
+                        </h3>
+                        <span id="active-count" class="text-[11px] text-slate-400 font-medium">載入中...</span>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="toggleAll(true)" class="smooth-transition text-xs font-semibold text-indigo-600 hover:bg-indigo-50 px-3 py-1.5 rounded-lg border border-indigo-100">全部選取</button>
+                        <button onclick="toggleAll(false)" class="smooth-transition text-xs font-semibold text-slate-600 hover:bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200">全部清除</button>
+                    </div>
+                </div>
+
+                <!-- Interactive Scrollable Candidate List -->
+                <div id="restaurants-container" class="flex-grow overflow-y-auto custom-scroll space-y-2 pr-1">
+                    <!-- Dynamic rendering here -->
+                </div>
+            </div>
+
+            <!-- Minimalist Draw History feed -->
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+                <h3 class="font-semibold text-slate-800 text-sm mb-3 flex items-center gap-2">
+                    <i class="fa-solid fa-clock-rotate-left text-indigo-500"></i> 今日抽取歷史紀錄
+                </h3>
+                <div id="history-container" class="text-xs text-slate-500 flex flex-wrap gap-2">
+                    <p class="italic text-slate-400">尚未有抽取紀錄</p>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Custom Elegant Reset Confirmation Modal -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-all duration-300">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 border border-slate-200 shadow-xl transform scale-95 transition-all duration-300">
+            <div class="text-indigo-600 bg-indigo-50 w-12 h-12 rounded-xl flex items-center justify-center mb-4 text-xl border border-indigo-100">
+                <i class="fa-solid fa-circle-question"></i>
+            </div>
+            <h4 class="text-base font-bold text-slate-950 mb-1">重置名單確認</h4>
+            <p class="text-xs text-slate-500 leading-relaxed mb-5">確定要將全部美食名單重置回預設的 30 間進德校區經典美味嗎？您自行新增的店家將會被清除。</p>
+            <div class="flex gap-2.5">
+                <button onclick="hideResetConfirm()" class="smooth-transition flex-1 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 py-2.5 px-4 rounded-xl">
+                    取消
+                </button>
+                <button onclick="executeReset()" class="smooth-transition flex-1 text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-700 py-2.5 px-4 rounded-xl shadow-sm">
+                    確認重置
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Elegant Toast Notifications System (Replaces ugly alerts) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 pointer-events-none"></div>
+
+    <!-- Clean Minimal Footer -->
+    <footer class="w-full bg-white border-t border-slate-200 py-5 text-center mt-12">
+        <p class="text-xs font-medium text-slate-400">© 2026 彰師大午餐決定器．預設收錄 30 間進德特選美食 📚</p>
+    </footer>
+
+    <script>
+        // High quality NCUE candidate datasets (30 Restaurants)
+        const DEFAULT_RESTAURANTS = [
+            { id: 1, name: "Yuki咖哩", tag: "異國", active: true },
+            { id: 2, name: "雲南小吃", tag: "麵食", active: true },
+            { id: 3, name: "老K餐飲店", tag: "飯食", active: true },
+            { id: 4, name: "一心麵館", tag: "麵食", active: true },
+            { id: 5, name: "丹雲小餐館", tag: "飯食", active: true },
+            { id: 6, name: "吃菜菜長大", tag: "輕食", active: true },
+            { id: 7, name: "點食成津簡餐", tag: "飯食", active: true },
+            { id: 8, name: "森一食堂", tag: "飯食", active: true },
+            { id: 9, name: "杏花村美食快餐", tag: "飯食", active: true },
+            { id: 10, name: "NU PASTA彰化實踐店", tag: "異國", active: true },
+            { id: 11, name: "彰師大學生餐廳", tag: "其他", active: true },
+            { id: 12, name: "Do Nothing Day", tag: "輕食", active: true },
+            { id: 13, name: "彰香豆腐麵", tag: "麵食", active: true },
+            { id: 14, name: "聞香牛肉麵", tag: "麵食", active: true },
+            { id: 15, name: "蘇菠麵手工拉麵", tag: "麵食", active: true },
+            { id: 16, name: "酷樂豬蓋飯專賣", tag: "飯食", active: true },
+            { id: 17, name: "瑪西所韓式料理", tag: "異國", active: true },
+            { id: 18, name: "鬆餅娜娜", tag: "輕食", active: true },
+            { id: 19, name: "阿婆厚粉漿蛋餅", tag: "輕食", active: true },
+            { id: 20, name: "沐日食光獨享鍋", tag: "異國", active: true },
+            { id: 21, name: "佐樂和食丼飯", tag: "異國", active: true },
+            { id: 22, name: "郭媽媽魯肉飯", tag: "飯食", active: true },
+            { id: 23, name: "老呂牛肉麵", tag: "麵食", active: true },
+            { id: 24, name: "六扇門時尚折價鍋", tag: "異國", active: true },
+            { id: 25, name: "北門口肉圓民生店", tag: "其他", active: true },
+            { id: 26, name: "巷子內現炒飯", tag: "飯食", active: true },
+            { id: 27, name: "大埔鐵板燒實踐店", tag: "飯食", active: true },
+            { id: 28, name: "八方雲集彰化實踐店", tag: "麵食", active: true },
+            { id: 29, name: "豪傑排骨飯", tag: "飯食", active: true },
+            { id: 30, name: "口庄現煮貢丸", tag: "其他", active: true }
+        ];
+
+        // State control
+        let restaurants = JSON.parse(localStorage.getItem('ncue_restaurants')) || [...DEFAULT_RESTAURANTS];
+        let soundEnabled = true;
+        let isSpinning = false;
+        let history = [];
+
+        // Advanced audio synthesizing
+        let audioCtx = null;
+
+        // Slot Reel elements
+        const reel = document.getElementById("slot-reel");
+        const ITEM_HEIGHT = 60; // Row height matches CSS
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        // Ticker Sound generator
+        function playTickSound() {
+            if (!soundEnabled) return;
+            initAudio();
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(450, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(120, audioCtx.currentTime + 0.02);
+                gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.02);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.025);
+            } catch(e) {
+                console.warn(e);
+            }
+        }
+
+        // Cheerful Win Sound generator
+        function playWinSound() {
+            if (!soundEnabled) return;
+            initAudio();
+            try {
+                const notes = [261.63, 329.63, 392.00, 523.25, 659.25]; // C4, E4, G4, C5, E5
+                notes.forEach((freq, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, audioCtx.currentTime + idx * 0.08);
+                    gain.gain.setValueAtTime(0.05, audioCtx.currentTime + idx * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + idx * 0.08 + 0.25);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(audioCtx.currentTime + idx * 0.08);
+                    osc.stop(audioCtx.currentTime + idx * 0.08 + 0.3);
+                });
+            } catch(e) {
+                console.warn(e);
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const btn = document.getElementById("sound-toggle-btn");
+            const icon = document.getElementById("sound-icon");
+            const status = document.getElementById("sound-status");
+            if (soundEnabled) {
+                btn.className = "smooth-transition text-xs font-medium bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 px-3.5 py-2 rounded-lg flex items-center gap-1.5 shadow-sm";
+                icon.className = "fa-solid fa-volume-high text-indigo-500";
+                status.innerText = "音效已開啟";
+            } else {
+                btn.className = "smooth-transition text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-500 border border-slate-200 px-3.5 py-2 rounded-lg flex items-center gap-1.5 shadow-sm";
+                icon.className = "fa-solid fa-volume-xmark text-slate-400";
+                status.innerText = "音效已靜音";
+            }
+        }
+
+        function getActiveRestaurants() {
+            return restaurants.filter(r => r.active);
+        }
+
+        // Build and render the slot machine's looping reel list
+        function populateReel() {
+            const activeList = getActiveRestaurants();
+            if (activeList.length === 0) {
+                reel.innerHTML = `
+                    <div class="h-[180px] flex items-center justify-center text-slate-400 text-xs font-semibold">
+                        請勾選下方美食名單 🍱
+                    </div>
+                `;
+                return;
+            }
+
+            // Create enough repeats to cover high speed scrolling
+            let contentHtml = "";
+            
+            // Render 1 empty box for initial alignment top spacer, so index 0 centers in slot
+            contentHtml += `<div class="h-[60px] flex items-center justify-center border-b border-slate-100 bg-slate-50 text-slate-300 select-none text-xs font-medium">--- START ---</div>`;
+
+            // Repeat the active list multiple times (e.g. 8 times) to form a continuous strip
+            const repeats = 10;
+            for (let r = 0; r < repeats; r++) {
+                activeList.forEach((item) => {
+                    contentHtml += `
+                        <div class="h-[60px] flex flex-col items-center justify-center border-b border-slate-100 bg-white select-none shrink-0 px-4 text-center">
+                            <span class="text-sm font-bold text-slate-800 tracking-tight truncate max-w-full">${item.name}</span>
+                            <span class="text-[9px] font-bold bg-indigo-50 text-indigo-600 border border-indigo-100 px-2 py-0.2 rounded-full mt-0.5">${item.tag}</span>
+                        </div>
+                    `;
+                });
+            }
+            
+            contentHtml += `<div class="h-[60px] flex items-center justify-center bg-slate-50 text-slate-300 select-none text-xs font-medium">--- END ---</div>`;
+            reel.innerHTML = contentHtml;
+            
+            // Set initial position to center first real item
+            reel.style.transform = `translateY(0px)`;
+        }
+
+        // Smooth deceleration physics
+        function startSpin() {
+            if (isSpinning) return;
+            initAudio();
+
+            const activeList = getActiveRestaurants();
+            if (activeList.length < 2) {
+                showToast("⚠️ 請至少點選 2 間餐廳加入拉霸機！");
+                return;
+            }
+
+            dismissResult();
+            isSpinning = true;
+            document.getElementById("spin-btn").disabled = true;
+
+            // Trigger Lever visual pullback animation
+            const ball = document.getElementById("lever-ball");
+            const shaft = document.getElementById("lever-shaft");
+            
+            ball.classList.add("pulled");
+            shaft.classList.add("pulled");
+
+            setTimeout(() => {
+                ball.classList.remove("pulled");
+                shaft.classList.remove("pulled");
+                
+                // Begin high speed spin after lever snaps back
+                executeSpinPhysics();
+            }, 250);
+        }
+
+        function executeSpinPhysics() {
+            const activeList = getActiveRestaurants();
+            const listLen = activeList.length;
+
+            // Randomly pre-determine the winner index
+            const winningIndex = Math.floor(Math.random() * listLen);
+            const winner = activeList[winningIndex];
+
+            // Target Y translation calculation
+            // Index 0 requires offset Y = 0.
+            // Index `i` requires Y offset = -i * ITEM_HEIGHT
+            // We want to loop several repeats deep for dramatic effects:
+            const extraLaps = 4 + Math.floor(Math.random() * 3); // 4 to 6 full cycles
+            const totalIndexToScroll = (extraLaps * listLen) + winningIndex;
+            const targetY = -totalIndexToScroll * ITEM_HEIGHT;
+
+            // Deceleration timeline
+            const duration = 4000; // 4 seconds total
+            const startTime = performance.now();
+            let lastY = 0;
+            let currentTickThreshold = 0;
+
+            function easeOutQuint(t) {
+                return 1 - Math.pow(1 - t, 5);
+            }
+
+            function updateReel(timestamp) {
+                const elapsed = timestamp - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                
+                const easeProgress = easeOutQuint(progress);
+                const currentY = easeProgress * targetY;
+
+                reel.style.transform = `translateY(${currentY}px)`;
+
+                // Play ticking noise when crossing item boundary boxes
+                const currentProgressItem = Math.floor(Math.abs(currentY) / ITEM_HEIGHT);
+                if (currentProgressItem !== currentTickThreshold) {
+                    playTickSound();
+                    currentTickThreshold = currentProgressItem;
+                }
+
+                if (progress < 1) {
+                    requestAnimationFrame(updateReel);
+                } else {
+                    // Final snapping perfectly to pixel boundary
+                    reel.style.transform = `translateY(${targetY}px)`;
+                    revealWinner(winner);
+                }
+            }
+
+            requestAnimationFrame(updateReel);
+        }
+
+        function revealWinner(winner) {
+            isSpinning = false;
+            document.getElementById("spin-btn").disabled = false;
+            
+            playWinSound();
+            
+            const resultCard = document.getElementById("result-card");
+            const resultName = document.getElementById("result-name");
+            const resultTag = document.getElementById("result-tag");
+            const mapBtn = document.getElementById("search-map-btn");
+
+            resultName.innerText = winner.name;
+            resultTag.innerText = `🏷️ ${winner.tag}`;
+            
+            // Integrated direct map lookup
+            mapBtn.onclick = function() {
+                window.open(`https://www.google.com/maps/search/?api=1&query=彰師大進德校區+${encodeURIComponent(winner.name)}`, '_blank');
+            };
+
+            resultCard.classList.remove("scale-95", "opacity-0", "pointer-events-none");
+            resultCard.classList.add("scale-100", "opacity-100");
+
+            // Update session tracking
+            history.unshift({ name: winner.name, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+            if (history.length > 5) history.pop();
+            renderHistory();
+        }
+
+        function dismissResult() {
+            const resultCard = document.getElementById("result-card");
+            resultCard.classList.remove("scale-100", "opacity-100");
+            resultCard.classList.add("scale-95", "opacity-0", "pointer-events-none");
+        }
+
+        function renderRestaurants() {
+            const container = document.getElementById("restaurants-container");
+            container.innerHTML = "";
+
+            if (restaurants.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-10 text-slate-400 text-xs font-normal">
+                        目前名單中沒有任何美食，請於上方新增自訂店家。
+                    </div>
+                `;
+                return;
+            }
+
+            restaurants.forEach(item => {
+                const div = document.createElement("div");
+                div.className = `flex items-center justify-between p-3 rounded-xl border transition-all duration-150 ${
+                    item.active 
+                    ? 'bg-slate-50 border-slate-200 shadow-sm' 
+                    : 'bg-white border-slate-100 opacity-50'
+                }`;
+
+                const mapsUrl = `https://www.google.com/maps/search/?api=1&query=彰師大進德校區+${encodeURIComponent(item.name)}`;
+
+                div.innerHTML = `
+                    <div class="flex items-center gap-3 overflow-hidden mr-2">
+                        <input type="checkbox" ${item.active ? 'checked' : ''} 
+                            onclick="toggleItem(${item.id})"
+                            class="w-4 h-4 text-indigo-600 bg-white border-slate-300 rounded focus:ring-indigo-500 accent-indigo-600 cursor-pointer shrink-0">
+                        <div class="flex items-center gap-2 overflow-hidden">
+                            <span class="text-xs font-bold text-slate-800 truncate ${!item.active ? 'line-through text-slate-400' : ''}">${item.name}</span>
+                            <span class="text-[9px] font-bold bg-white text-slate-500 border border-slate-200 px-2 py-0.5 rounded-full shrink-0">${item.tag}</span>
+                            <a href="${mapsUrl}" target="_blank" title="在新視窗中規劃 Google 地圖導航" class="text-xs text-indigo-500 hover:text-indigo-700 hover:scale-110 transition-transform flex items-center gap-0.5 shrink-0">
+                                <i class="fa-solid fa-map-location-dot"></i>
+                            </a>
+                        </div>
+                    </div>
+                    <button onclick="deleteItem(${item.id})" class="text-slate-400 hover:text-rose-500 hover:bg-rose-50 p-1.5 rounded-lg transition duration-150 shrink-0">
+                        <i class="fa-solid fa-trash-can text-xs"></i>
+                    </button>
+                `;
+                container.appendChild(div);
+            });
+
+            // Update candidate count
+            const activeCount = getActiveRestaurants().length;
+            document.getElementById("active-count").innerHTML = `目前選定加入拉霸機：<strong class="font-bold text-slate-900">${activeCount}</strong> / ${restaurants.length} 間`;
+            
+            updateCategoryCheckboxes();
+            populateReel();
+        }
+
+        // Categorized batch toggler
+        function toggleCategoryBatch(category, checked) {
+            restaurants = restaurants.map(r => {
+                if (r.tag === category) {
+                    return { ...r, active: checked };
+                }
+                return r;
+            });
+            saveData();
+            renderRestaurants();
+        }
+
+        // Synchronize main category toggle state
+        function updateCategoryCheckboxes() {
+            const categories = ["飯食", "麵食", "輕食", "異國", "其他"];
+            categories.forEach(cat => {
+                const checkbox = document.getElementById(`cat-${cat}`);
+                if (checkbox) {
+                    const group = restaurants.filter(r => r.tag === cat);
+                    if (group.length === 0) {
+                        checkbox.checked = false;
+                        checkbox.disabled = true;
+                    } else {
+                        checkbox.disabled = false;
+                        const someActive = group.some(r => r.active);
+                        checkbox.checked = someActive;
+                    }
+                }
+            });
+        }
+
+        function toggleItem(id) {
+            restaurants = restaurants.map(r => r.id === id ? { ...r, active: !r.active } : r);
+            saveData();
+            renderRestaurants();
+        }
+
+        function deleteItem(id) {
+            restaurants = restaurants.filter(r => r.id !== id);
+            saveData();
+            renderRestaurants();
+        }
+
+        function toggleAll(status) {
+            restaurants = restaurants.map(r => ({ ...r, active: status }));
+            saveData();
+            renderRestaurants();
+        }
+
+        function addNewRestaurant(event) {
+            event.preventDefault();
+            const nameInput = document.getElementById("new-name");
+            const tagSelect = document.getElementById("new-tag");
+
+            const name = nameInput.value.trim();
+            const tag = tagSelect.value;
+
+            if (!name) return;
+
+            if (restaurants.some(r => r.name.toLowerCase() === name.toLowerCase())) {
+                showToast("⚠️ 此店家名稱已存在候選名單中！");
+                return;
+            }
+
+            const newItem = {
+                id: Date.now(),
+                name: name,
+                tag: tag,
+                active: true
+            };
+
+            restaurants.unshift(newItem);
+            saveData();
+            
+            nameInput.value = "";
+            renderRestaurants();
+            showToast(`✅ 已成功加入全新店家「${name}」！`);
+        }
+
+        // Custom Safe Reset dialog mechanics
+        function showResetConfirm() {
+            const modal = document.getElementById("confirm-modal");
+            modal.classList.remove("opacity-0", "pointer-events-none");
+            modal.querySelector("div").classList.remove("scale-95");
+            modal.querySelector("div").classList.add("scale-100");
+        }
+
+        function hideResetConfirm() {
+            const modal = document.getElementById("confirm-modal");
+            modal.classList.add("opacity-0", "pointer-events-none");
+            modal.querySelector("div").classList.remove("scale-100");
+            modal.querySelector("div").classList.add("scale-95");
+        }
+
+        function executeReset() {
+            restaurants = [...DEFAULT_RESTAURANTS];
+            saveData();
+            renderRestaurants();
+            hideResetConfirm();
+            showToast("🔄 名單已還原至彰師大 30 間預設口袋名單。");
+        }
+
+        function saveData() {
+            localStorage.setItem('ncue_restaurants', JSON.stringify(restaurants));
+        }
+
+        function renderHistory() {
+            const histContainer = document.getElementById("history-container");
+            if (history.length === 0) {
+                histContainer.innerHTML = `<p class="italic text-slate-400">尚未有抽取紀錄</p>`;
+                return;
+            }
+
+            histContainer.innerHTML = history.map((h, i) => `
+                <div class="bg-slate-50 border border-slate-200 py-1 px-3 rounded-lg flex items-center gap-2 shadow-sm">
+                    <span class="w-1.5 h-1.5 bg-indigo-500 rounded-full"></span>
+                    <strong class="text-slate-800 font-semibold">${h.name}</strong>
+                    <span class="text-[9px] text-slate-400">${h.time}</span>
+                </div>
+            `).join('');
+        }
+
+        function showToast(message) {
+            const container = document.getElementById("toast-container");
+            const toast = document.createElement("div");
+            toast.className = "bg-slate-900 text-white text-xs font-medium py-3 px-4 rounded-xl shadow-lg border border-slate-800 pointer-events-auto flex items-center gap-2 transition-all duration-300 transform translate-y-4 opacity-0";
+            toast.innerHTML = `<span>${message}</span>`;
+            
+            container.appendChild(toast);
+            
+            // Trigger animation
+            setTimeout(() => {
+                toast.classList.remove("translate-y-4", "opacity-0");
+            }, 50);
+
+            // Auto dismiss
+            setTimeout(() => {
+                toast.classList.add("translate-y-4", "opacity-0");
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // Drag to Pull Lever Support
+        let startY = 0;
+        const leverBall = document.getElementById("lever-ball");
+        
+        leverBall.addEventListener('mousedown', (e) => {
+            if (isSpinning) return;
+            startY = e.clientY;
+            
+            const onMouseMove = (moveEvent) => {
+                const diffY = moveEvent.clientY - startY;
+                if (diffY > 40) { // If pulled down enough
+                    document.removeEventListener('mousemove', onMouseMove);
+                    startSpin();
+                }
+            };
+            
+            document.addEventListener('mousemove', onMouseMove);
+            document.addEventListener('mouseup', () => {
+                document.removeEventListener('mousemove', onMouseMove);
+            }, { once: true });
+        });
+
+        // Touch drag support
+        leverBall.addEventListener('touchstart', (e) => {
+            if (isSpinning) return;
+            startY = e.touches[0].clientY;
+            
+            const onTouchMove = (moveEvent) => {
+                const diffY = moveEvent.touches[0].clientY - startY;
+                if (diffY > 40) {
+                    document.removeEventListener('touchmove', onTouchMove);
+                    startSpin();
+                }
+            };
+            
+            document.addEventListener('touchmove', onTouchMove);
+            document.addEventListener('touchend', () => {
+                document.removeEventListener('touchmove', onTouchMove);
+            }, { once: true });
+        });
+
+        // Support Space Key to Spin
+        window.addEventListener('keydown', function(e) {
+            if (e.code === 'Space' && e.target === document.body) {
+                e.preventDefault();
+                startSpin();
+            }
+        });
+
+        // Initialize App on load
+        window.onload = function() {
+            renderRestaurants();
+        };
+    </script>
+</body>
+</html>
